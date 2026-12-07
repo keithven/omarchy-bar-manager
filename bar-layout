@@ -3,7 +3,12 @@
 # the same way Omarchy's own `omarchy bar` does (atomic write, then ask the
 # running shell to reload), so nothing else in the file is touched.
 #
-#   bar-layout set '<layout json>'   replace .bar.layout with the given object
+#   bar-layout set '<layout json>' '<base json>'
+#                                    replace .bar.layout with the given object,
+#                                    only if it still matches <base>: the
+#                                    layout the change was made from. Exits 3
+#                                    and writes nothing if anything else has
+#                                    changed the layout since.
 #   bar-layout register <plugin id>  list the plugin in .plugins so it stays
 #                                    loaded while its widget is off the bar
 set -euo pipefail
@@ -12,8 +17,23 @@ source omarchy-shell-config
 case "${1:-}" in
   set)
     layout="${2:?layout json}"
+    base="${3:?base layout json}"
     jq -e 'type == "object"' <<<"$layout" >/dev/null || fail "layout must be a JSON object"
-    commit '.bar = ((.bar // {}) | if type == "object" then . else {} end) | .bar.layout = $layout' --argjson layout "$layout"
+    jq -e 'type == "object"' <<<"$base" >/dev/null || fail "base must be a JSON object"
+    # Sections that are missing, null or empty all mean "nothing there".
+    norm='def norm: (if type == "object" then . else {} end)
+      | with_entries(select(.value != null and .value != []));'
+    current=$(jq -c '.bar.layout // {}' "$(source_file)" 2>/dev/null || echo '{}')
+    jq -n -e --argjson a "$current" --argjson b "$base" "$norm"' ($a | norm) == ($b | norm)' >/dev/null || {
+      echo "${0##*/}: the bar layout changed since this edit was made; nothing written" >&2
+      exit 3
+    }
+    # Checked again inside the write itself, so a change landing in between
+    # still makes the write fail rather than be overwritten.
+    commit "$norm"' if ((.bar.layout // {}) | norm) == ($base | norm)
+      then .bar = ((.bar // {}) | if type == "object" then . else {} end) | .bar.layout = $layout
+      else error("the bar layout changed since this edit was made") end' \
+      --argjson layout "$layout" --argjson base "$base"
     ;;
   register)
     id="${2:?plugin id}"
@@ -22,6 +42,6 @@ case "${1:-}" in
       | if any(.[]; (.id // "") == $id) then . else . + [{ id: $id }] end)' --arg id "$id"
     ;;
   *)
-    fail "usage: bar-layout set '<layout json>' | register <plugin id>"
+    fail "usage: bar-layout set '<layout json>' '<base json>' | register <plugin id>"
     ;;
 esac

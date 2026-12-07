@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.2
+
+- Layout writes can no longer overwrite a change made elsewhere. Each write
+  carries the layout it was made from, and `bar-layout set` writes nothing
+  (exit 3) if `shell.json` no longer matches it; the check runs inside the
+  same atomic write. The pane then shows the bar as it is and says so.
+- Quick clicks in the Bar tab now build on each other instead of the second
+  replacing the first.
+
 ## 1.0.1
 
 - Switching the plugin off with `omarchy plugin disable` now sticks; before, its

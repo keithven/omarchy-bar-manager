@@ -222,7 +222,7 @@ Item {
     if (root.locked && root.lockedJson !== "" && nextJson !== root.lockedJson) {
       // Put it back. The write comes round again as a change, matching lockedJson.
       root.lockWrite = root.lockedJson
-      root.writeLayout(JSON.parse(root.lockedJson))
+      root.writeLayout(JSON.parse(root.lockedJson), nextJson)
       notifyProc.command = ["omarchy-notification-send", strings.t("notify.title"), strings.t("notify.locked")]
       notifyProc.running = true
       return
@@ -248,7 +248,7 @@ Item {
     }
     if (restored) {
       root.lockWrite = root.canonical(fixed)
-      root.writeLayout(fixed)
+      root.writeLayout(fixed, nextJson)
       notifyProc.command = ["omarchy-notification-send", strings.t("notify.keptTitle"), strings.t("notify.kept")]
       notifyProc.running = true
       return
@@ -317,15 +317,40 @@ Item {
     onExited: root.registering = false
   }
 
-  // One write at a time; a click during a write waits for it.
-  property var pendingLayout: null
+  // Writes go out one at a time, in order. Each carries the layout it was
+  // made from, and the helper writes nothing if shell.json no longer matches
+  // that, so a change made elsewhere in the meantime is never overwritten.
+  property var writeQueue: []
+  // The layout shell.json will hold once the queued writes land; "" when
+  // nothing is queued. Edits build on this, so quick clicks add up.
+  property string expectedJson: ""
 
-  function writeLayout(nextLayout) {
-    if (writeProc.running) {
-      root.pendingLayout = nextLayout
-      return
-    }
-    writeProc.command = [root.helper, "set", JSON.stringify(nextLayout)]
+  function currentLayoutJson() {
+    return root.expectedJson !== "" ? root.expectedJson : root.layoutJson
+  }
+
+  function workingLayout() {
+    var json = root.currentLayoutJson()
+    return json !== "" ? JSON.parse(json) : JSON.parse(JSON.stringify(root.layout))
+  }
+
+  // base: canonical JSON of the layout nextLayout was made from. Defaults to
+  // what the file holds once earlier queued writes land.
+  function writeLayout(nextLayout, base) {
+    var baseJson = base !== undefined ? base : root.currentLayoutJson()
+    var q = root.writeQueue.slice()
+    q.push({ layout: JSON.stringify(nextLayout), base: baseJson })
+    root.writeQueue = q
+    root.expectedJson = root.canonical(nextLayout)
+    root.startNextWrite()
+  }
+
+  function startNextWrite() {
+    if (writeProc.running || root.writeQueue.length === 0) return
+    var q = root.writeQueue.slice()
+    var job = q.shift()
+    root.writeQueue = q
+    writeProc.command = [root.helper, "set", job.layout, job.base]
     writeProc.running = true
   }
 
@@ -334,11 +359,21 @@ Item {
     stderr: StdioCollector {
       onStreamFinished: { if (String(text).trim() !== "") console.warn("bar-manager:", String(text).trim()) }
     }
-    onExited: {
-      if (!root.pendingLayout) return
-      var next = root.pendingLayout
-      root.pendingLayout = null
-      Qt.callLater(function() { root.writeLayout(next) })
+    onExited: function(exitCode) {
+      if (exitCode !== 0) {
+        // Something else changed the bar first: drop what's queued (it was
+        // built on the old layout), show the bar as it is now, and say so.
+        root.writeQueue = []
+        root.expectedJson = ""
+        root.lockWrite = ""
+        root.undoWrite = ""
+        shellConfigFile.reload()
+        notifyProc.command = ["omarchy-notification-send", strings.t("notify.title"), strings.t("notify.stale")]
+        notifyProc.running = true
+        return
+      }
+      if (root.writeQueue.length === 0) { root.expectedJson = ""; return }
+      Qt.callLater(root.startNextWrite)
     }
   }
 
@@ -385,7 +420,7 @@ Item {
   }
 
   function moveEntry(section, index, direction) {
-    var next = JSON.parse(JSON.stringify(root.layout))
+    var next = root.workingLayout()
     var list = next[section]
     var entry = list[index]
     var target = index + direction
@@ -404,7 +439,7 @@ Item {
   }
 
   function removeEntry(section, index) {
-    var next = JSON.parse(JSON.stringify(root.layout))
+    var next = root.workingLayout()
     next[section].splice(index, 1)
     root.writeLayout(next)
   }

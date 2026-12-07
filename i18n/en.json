@@ -32,5 +32,6 @@
   "ws.maxName": "Longest name before it's shortened",
   "bar.keepHint": "Dragging them off puts them straight back, since right-clicking them opens this pane",
   "bar.keptTip": "Kept on the bar while \"Keep workspaces on the bar\" is on",
-  "bar.ownWidget": "Workspaces (Bar Manager)"
+  "bar.ownWidget": "Workspaces (Bar Manager)",
+  "notify.stale": "The bar changed while saving, so nothing was overwritten. The pane now shows the bar as it is; make your change again."
 }

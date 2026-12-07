@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.keithven.bar-manager",
   "name": "Bar Manager",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "keithven",
   "license": "MIT",
   "description": "Named workspaces on the bar, plus one pane to rename them, add back, remove and reorder bar widgets, undo changes, and lock the bar layout.",
