@@ -35,6 +35,12 @@ it and the built-in one comes back:
 
     omarchy plugin remove io.github.keithven.bar-manager
 
+## Dependencies
+
+None beyond Omarchy itself. The plugin uses `jq` and Omarchy's own `omarchy`
+and `omarchy-shell` commands, which every Omarchy install has. Tested on
+Omarchy with the Quickshell-based shell (the "Quattro" shell).
+
 ## Open the pane
 
 - Right-click any workspace on the bar.
@@ -58,6 +64,15 @@ Everything is set from the pane. The files live in `~/.config/omarchy/bar-manage
   `numbers` (true/false), `show` (5–10), `maxName` (characters), and
   `maxWidth` (share of the bar, used only if the clock can't be found).
 - `settings.json`: `locked` and `keepWorkspaces`.
+
+## What it changes on your system
+
+Nothing until you use it, apart from one entry: on first start the plugin adds
+itself to the `plugins` list in `~/.config/omarchy/shell.json`, so its pane
+stays loaded if the widget is ever off the bar. Removing the plugin with
+`omarchy plugin remove` takes that entry out again and brings back Omarchy's
+built-in Workspaces widget. Your workspace names and settings stay in
+`~/.config/omarchy/bar-manager/`; delete that folder too for a clean removal.
 
 ## How it changes the bar
 
