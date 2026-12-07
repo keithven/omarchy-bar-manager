@@ -232,12 +232,15 @@ Item {
     // Widgets that are always kept on the bar: dragging one off puts it
     // straight back where it was, since the workspaces widget is also the way
     // into this pane.
+    // Only while switched on: when Omarchy switches the plugin off it takes
+    // the widget off the bar too, and that must not be undone.
+    var protectNow = root.registered
     var before = JSON.parse(previous)
     var fixed = JSON.parse(JSON.stringify(nextLayout))
     var restored = false
     for (var p = 0; p < root.protectedIds.length; p++) {
       var id = root.protectedIds[p]
-      if (root.findEntry(fixed, id) || !root.findEntry(before, id)) continue
+      if (!protectNow || root.findEntry(fixed, id) || !root.findEntry(before, id)) continue
       var was = root.findEntry(before, id)
       var list = fixed[was.section] || (fixed[was.section] = [])
       list.splice(Math.min(was.index, list.length), 0, was.entry)
@@ -267,6 +270,15 @@ Item {
     onLoaded: {
       var parsed = null
       try { parsed = JSON.parse(text()) } catch (e) { return }
+      var wasRegistered = root.registered
+      root.registered = root.listedInPlugins(parsed)
+      // Switched off (Omarchy took it out of the plugins list and off the bar):
+      // leave everything alone, so it really stays off.
+      if (wasRegistered && !root.registered) {
+        root.layout = root.layoutFrom(parsed)
+        root.layoutJson = root.canonical(root.layout)
+        return
+      }
       root.ensureRegistered(parsed)
       root.applyLayout(root.layoutFrom(parsed))
     }
@@ -278,11 +290,23 @@ Item {
   // in shell.json's plugins list, as Omarchy does for panels.
   property bool registering: false
 
-  function ensureRegistered(config) {
-    if (root.registering) return
+  // Whether shell.json's plugins list names this plugin. Omarchy removes the
+  // entry when the plugin is switched off or removed.
+  property bool registered: false
+
+  function listedInPlugins(config) {
     var list = config && Array.isArray(config.plugins) ? config.plugins : []
     for (var i = 0; i < list.length; i++)
-      if (list[i] && String(list[i].id) === root.pluginId) return
+      if (list[i] && String(list[i].id) === root.pluginId) return true
+    return false
+  }
+
+  // Lists the plugin only while its widget is on the bar: that's a plugin the
+  // user has switched on. One that's off the bar and not listed was switched
+  // off, and stays off.
+  function ensureRegistered(config) {
+    if (root.registering || root.listedInPlugins(config)) return
+    if (!root.findEntry(root.layoutFrom(config), root.pluginId)) return
     root.registering = true
     registerProc.command = [root.helper, "register", root.pluginId]
     registerProc.running = true

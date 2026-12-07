@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- Switching the plugin off with `omarchy plugin disable` now sticks; before, its
+  own "keep workspaces on the bar" protection put it straight back.
+- Fixed a "binding loop" warning in the shell log when measuring the bar.
+
 ## 1.0.0
 
 First release.

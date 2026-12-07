@@ -377,7 +377,7 @@ BarWidget {
   Timer {
     id: findCenterTimer
     interval: 400
-    onTriggered: root.findCenterItems()
+    onTriggered: { root.findCenterItems(); root.measureLeft() }
   }
   Connections {
     target: root.bar
@@ -385,8 +385,14 @@ BarWidget {
   }
   onBarWidthChanged: findCenterTimer.restart()
 
+  // Where this widget starts on its bar. Measured once layout has settled
+  // rather than bound, since the row's width can move the widget itself.
+  property real myLeft: 0
+  function measureLeft() { root.myLeft = root.windowX(root) }
+  onXChanged: Qt.callLater(root.measureLeft)
+
   readonly property real rowLimit: root.centerEdge > 0
-    ? Math.max(Style.space(120), root.centerEdge - root.windowX(root) - Style.space(16))
+    ? Math.max(Style.space(120), root.centerEdge - root.myLeft - Style.space(16))
     : Math.max(Style.space(120), root.barWidth * root.maxWidthShare - root.x)
   readonly property bool overflowing: !root.vertical && grid.implicitWidth > root.rowLimit
   readonly property real arrowWidth: Style.space(18)
