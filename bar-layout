@@ -1,0 +1,27 @@
+#!/bin/bash
+# Bar Manager helper. Writes the bar layout into ~/.config/omarchy/shell.json
+# the same way Omarchy's own `omarchy bar` does (atomic write, then ask the
+# running shell to reload), so nothing else in the file is touched.
+#
+#   bar-layout set '<layout json>'   replace .bar.layout with the given object
+#   bar-layout register <plugin id>  list the plugin in .plugins so it stays
+#                                    loaded while its widget is off the bar
+set -euo pipefail
+source omarchy-shell-config
+
+case "${1:-}" in
+  set)
+    layout="${2:?layout json}"
+    jq -e 'type == "object"' <<<"$layout" >/dev/null || fail "layout must be a JSON object"
+    commit '.bar = ((.bar // {}) | if type == "object" then . else {} end) | .bar.layout = $layout' --argjson layout "$layout"
+    ;;
+  register)
+    id="${2:?plugin id}"
+    mkdir -p "$HOME/.config/omarchy/bar-manager"
+    commit '.plugins = ((.plugins // []) | if type == "array" then . else [] end
+      | if any(.[]; (.id // "") == $id) then . else . + [{ id: $id }] end)' --arg id "$id"
+    ;;
+  *)
+    fail "usage: bar-layout set '<layout json>' | register <plugin id>"
+    ;;
+esac
