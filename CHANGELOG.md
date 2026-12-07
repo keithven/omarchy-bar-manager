@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.3
+
+- The lock no longer blocks widget settings. Widgets such as the clock save
+  their settings (the clock's format, pinned tray icons) in their bar entry;
+  the lock used to treat that as a layout change and put it back, so
+  right-clicking the clock did nothing while locked. The lock, undo and
+  history now look only at where widgets sit, and putting the bar back keeps
+  each widget's current settings.
+
 ## 1.0.2
 
 - Layout writes can no longer overwrite a change made elsewhere. Each write

@@ -219,10 +219,12 @@ Item {
       return
     }
 
-    if (root.locked && root.lockedJson !== "" && nextJson !== root.lockedJson) {
-      // Put it back. The write comes round again as a change, matching lockedJson.
-      root.lockWrite = root.lockedJson
-      root.writeLayout(JSON.parse(root.lockedJson), nextJson)
+    if (root.locked && root.lockedJson !== "" && root.placementJson(nextLayout) !== root.placementJson(JSON.parse(root.lockedJson))) {
+      // Put it back where it was, keeping any widget settings changed since.
+      // The write comes round again as a change, matching lockWrite.
+      var putBack = root.withCurrentSettings(JSON.parse(root.lockedJson), nextLayout)
+      root.lockWrite = root.canonical(putBack)
+      root.writeLayout(putBack, nextJson)
       notifyProc.command = ["omarchy-notification-send", strings.t("notify.title"), strings.t("notify.locked")]
       notifyProc.running = true
       return
@@ -254,6 +256,8 @@ Item {
       return
     }
     if (nextJson === root.undoWrite) { root.undoWrite = ""; return }
+    // A widget changing its own settings isn't a bar change: nothing to undo.
+    if (root.placementJson(nextLayout) === root.placementJson(before)) return
 
     var next = root.history.slice()
     next.push(previous)
@@ -384,14 +388,52 @@ Item {
     var next = root.history.slice()
     var previous = next.pop()
     root.history = next
-    root.undoWrite = previous
-    root.writeLayout(JSON.parse(previous))
+    var restored = root.withCurrentSettings(JSON.parse(previous), root.workingLayout())
+    root.undoWrite = root.canonical(restored)
+    root.writeLayout(restored)
   }
 
   // The plugin's own workspaces widget: also the way into this pane.
   readonly property var protectedIds: root.keepWorkspaces ? [root.pluginId] : []
 
   function isProtected(id) { return root.protectedIds.indexOf(id) !== -1 }
+
+  // Where widgets sit, and nothing else: each section's widget ids in order.
+  // The manager looks after placement only. A widget's own settings (the
+  // clock's format, say) are saved in its layout entry too, but they're the
+  // widget's business: the lock, undo and history leave them alone.
+  function placementJson(layout) {
+    var out = {}
+    for (var s = 0; s < root.sectionOrder.length; s++) {
+      var list = layout && Array.isArray(layout[root.sectionOrder[s]]) ? layout[root.sectionOrder[s]] : []
+      out[root.sectionOrder[s]] = list.map(root.entryId)
+    }
+    return root.canonical(out)
+  }
+
+  // target's placement, with each widget's entry (and so its settings) taken
+  // from current where current has that widget. Repeated ids pair up in order.
+  function withCurrentSettings(target, current) {
+    var pool = {}
+    for (var s = 0; s < root.sectionOrder.length; s++) {
+      var list = current && Array.isArray(current[root.sectionOrder[s]]) ? current[root.sectionOrder[s]] : []
+      for (var i = 0; i < list.length; i++) {
+        var id = root.entryId(list[i])
+        ;(pool[id] = pool[id] || []).push(list[i])
+      }
+    }
+    var out = {}
+    for (var key in current) out[key] = current[key]
+    for (var t = 0; t < root.sectionOrder.length; t++) {
+      var name = root.sectionOrder[t]
+      var src = target && Array.isArray(target[name]) ? target[name] : []
+      out[name] = src.map(function(entry) {
+        var matches = pool[root.entryId(entry)]
+        return matches && matches.length > 0 ? matches.shift() : entry
+      })
+    }
+    return out
+  }
 
   function findEntry(layout, id) {
     for (var s = 0; s < root.sectionOrder.length; s++) {
