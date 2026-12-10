@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+- Dual monitor support: each screen now has its own workspace names. The
+  first screen keeps the existing names (top-level keys in
+  `workspaces.json`); other screens' names live under
+  `"screens": { "<block>": { "1": "Mail", ... } }`, where the block is the
+  one Omarchy assigns that monitor. Right-clicking a workspace opens the
+  names for that screen, and the Workspaces tab has a Left/Right switch.
+
 ## 1.0.3
 
 - The lock no longer blocks widget settings. Widgets such as the clock save

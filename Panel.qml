@@ -34,6 +34,8 @@ Item {
   property bool opened: false
   property string tab: "workspaces"
   property string focusKey: ""
+  // Which monitor's names the Workspaces tab edits: its block (0 = first).
+  property int screen: 0
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
@@ -44,8 +46,14 @@ Item {
     try { payload = JSON.parse(payloadJson || "{}") || {} } catch (e) {}
     if (payload.tab === "bar" || payload.tab === "workspaces") root.tab = payload.tab
     root.focusKey = payload.workspace !== undefined ? String(payload.workspace) : ""
+    if (payload.screen !== undefined) {
+      var s = parseInt(String(payload.screen), 10)
+      root.screen = isNaN(s) ? 0 : Math.max(0, s)
+    }
     pluginsProc.running = false
     pluginsProc.running = true
+    screensProc.running = false
+    screensProc.running = true
     root.opened = true
     Qt.callLater(function() {
       if (!root.opened) return
@@ -83,9 +91,69 @@ Item {
     onLoadFailed: { root.names = ({}); root.namesLoaded = true }
   }
 
+  // The first monitor's names are the top-level keys; any other monitor's are
+  // under "screens": { "<block>": { ... } }, so each has its own set.
+  function tableIn(obj, block, create) {
+    if (block === 0) return obj
+    if (!obj["screens"] || typeof obj["screens"] !== "object") {
+      if (!create) return {}
+      obj["screens"] = {}
+    }
+    var key = String(block)
+    if (!obj["screens"][key] || typeof obj["screens"][key] !== "object") {
+      if (!create) return {}
+      obj["screens"][key] = {}
+    }
+    return obj["screens"][key]
+  }
+
   function nameFor(key) {
-    var value = root.names[key]
+    var value = root.tableIn(root.names || {}, root.screen, false)[key]
     return value ? String(value) : ""
+  }
+
+  // Monitors in left-to-right order, each with its block: [{ block, label }].
+  property var blocks: ({})
+  property var monitorsJson: []
+  readonly property var screens: {
+    var list = []
+    var mons = (root.monitorsJson || []).slice().sort(function(a, b) { return a.x - b.x || a.y - b.y })
+    for (var i = 0; i < mons.length; i++) {
+      var block = root.blocks[mons[i].name]
+      if (block === undefined) block = Math.floor(((mons[i].activeWorkspace ? mons[i].activeWorkspace.id : 1) - 1) / 10)
+      var label = mons.length === 2 ? (i === 0 ? strings.t("ws.left") : strings.t("ws.right")) : strings.t("ws.screen").arg(i + 1)
+      list.push({ value: String(block), label: label })
+    }
+    return list
+  }
+
+  FileView {
+    path: (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/omarchy/monitors/workspaces"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      var next = {}
+      var lines = String(text() || "").split("\n")
+      for (var i = 0; i < lines.length; i++) {
+        var f = lines[i].split("\t")
+        if (f.length >= 3 && f[1] !== "") next[f[1]] = parseInt(f[0], 10)
+      }
+      root.blocks = next
+    }
+    onLoadFailed: root.blocks = ({})
+  }
+
+  Process {
+    id: screensProc
+    command: ["hyprctl", "monitors", "-j"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var parsed = []
+        try { parsed = JSON.parse(text) || [] } catch (e) { parsed = [] }
+        root.monitorsJson = parsed
+      }
+    }
   }
 
   function updateNames(edit) {
@@ -97,9 +165,11 @@ Item {
 
   function setName(key, value) {
     var trimmed = String(value || "").trim().slice(0, 40)
+    var block = root.screen
     root.updateNames(function(next) {
-      if (trimmed === "") delete next[key]
-      else next[key] = trimmed
+      var table = root.tableIn(next, block, trimmed !== "")
+      if (trimmed === "") delete table[key]
+      else table[key] = trimmed
     })
   }
 
@@ -667,6 +737,21 @@ Item {
                 }
               }
 
+              RowLayout {
+                Layout.fillWidth: true
+                visible: root.screens.length > 1
+                spacing: Style.space(8)
+                Label { text: strings.t("ws.screenPick"); font.bold: true; Layout.fillWidth: true }
+                ButtonGroup {
+                  options: root.screens
+                  value: String(root.screen)
+                  onChanged: function(value) {
+                    root.flushNames()
+                    root.screen = parseInt(value, 10)
+                  }
+                }
+              }
+
               Label {
                 text: strings.t("ws.hint")
                 color: root.dimColor
@@ -706,6 +791,9 @@ Item {
                       target: root
                       function onNamesChanged() {
                         if (!field.activeFocus) field.text = root.nameFor(wsRow.key)
+                      }
+                      function onScreenChanged() {
+                        field.text = root.nameFor(wsRow.key)
                       }
                     }
                     onTextEdited: root.setName(wsRow.key, text)

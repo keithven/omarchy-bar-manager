@@ -5,7 +5,7 @@
   "ws.numbers": "Show numbers next to names",
   "ws.numbersHint": "Handy while you learn which Super + number goes where",
   "ws.alwaysShow": "Always show",
-  "ws.hint": "Leave a name empty to show just the number. Enter moves to the next one. Shortened names show in full when you hover. If the row gets too long, use the ‹ › arrows at its ends.",
+  "ws.hint": "Each screen has its own ten workspaces and its own names. Leave a name empty to show just the number. Enter moves to the next one. Shortened names show in full when you hover. If the row gets too long, use the ‹ › arrows at its ends.",
   "ws.placeholder": "Workspace %1",
   "bar.lock": "Lock the bar layout",
   "bar.lockHint": "Anything dragged off or moved on the bar is put straight back",
@@ -33,5 +33,9 @@
   "bar.keepHint": "Dragging them off puts them straight back, since right-clicking them opens this pane",
   "bar.keptTip": "Kept on the bar while \"Keep workspaces on the bar\" is on",
   "bar.ownWidget": "Workspaces (Bar Manager)",
-  "notify.stale": "The bar changed while saving, so nothing was overwritten. The pane now shows the bar as it is; make your change again."
+  "notify.stale": "The bar changed while saving, so nothing was overwritten. The pane now shows the bar as it is; make your change again.",
+  "ws.screenPick": "Names for",
+  "ws.left": "Left screen",
+  "ws.right": "Right screen",
+  "ws.screen": "Screen %1"
 }

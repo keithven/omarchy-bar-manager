@@ -53,9 +53,20 @@ BarWidget {
     return name.length > root.maxNameChars ? name.slice(0, root.maxNameChars - 1).trim() + "…" : name
   }
 
+  // Each monitor has its own names. The first monitor's (block 0) are the
+  // top-level keys, as before; any other monitor's are under
+  // "screens": { "<block>": { "1": "Mail", ... } }. Settings (show, maxName,
+  // numbers) stay top-level and apply to every monitor.
+  function namesFor(block) {
+    if (block === 0) return root.names
+    var screens = root.names["screens"]
+    var table = screens ? screens[String(block)] : null
+    return table || ({})
+  }
+
   function nameOf(slot) {
     var key = slot === root.slots ? "0" : String(slot)
-    var n = root.names[key]
+    var n = root.namesFor(root.block)[key]
     return n ? String(n) : ""
   }
 
@@ -506,7 +517,7 @@ BarWidget {
         onPressed: function(button) {
           if (button === Qt.RightButton) {
             if (root.blockOf(modelData) === root.block)
-              root.bar.run("omarchy-shell shell summon io.github.keithven.bar-manager " + Util.shellQuote(JSON.stringify({ tab: "workspaces", workspace: slotKey })))
+              root.bar.run("omarchy-shell shell summon io.github.keithven.bar-manager " + Util.shellQuote(JSON.stringify({ tab: "workspaces", workspace: slotKey, screen: root.block })))
             return
           }
           if (shown) root.cycleLayout()

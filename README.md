@@ -63,6 +63,9 @@ Everything is set from the pane. The files live in `~/.config/omarchy/bar-manage
 - `workspaces.json`: names by key (`"1"` … `"9"`, `"0"` for the tenth), plus
   `numbers` (true/false), `show` (5–10), `maxName` (characters), and
   `maxWidth` (share of the bar, used only if the clock can't be found).
+  Those top-level names are the first screen's. With more than one monitor,
+  each other screen's names go under `"screens"`, keyed by the block Omarchy
+  gives that monitor (`"1"` for its 11–20): `"screens": { "1": { "1": "Mail" } }`.
 - `settings.json`: `locked` and `keepWorkspaces`.
 
 ## What it changes on your system
